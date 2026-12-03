@@ -10,6 +10,7 @@ Lab notes for **Prometheus cardinality**, **KubeVirt metrics**, **VM dirty rate 
 | --- | ----- |
 | [metrics-scrape-path.md](metrics-scrape-path.md) | End-to-end scrape path: `node_exporter` flags → `ss` discovery (localhost + SNAT peers) → kube-rbac-proxy TLS/RBAC (401/200) → prometheus-k8s HA / Thanos; network-down behaviour |
 | [top-metric-sample-count.md](top-metric-sample-count.md) | Query Prometheus TSDB from `prometheus-k8s`: total head series, top metric names by series count, verify sums, filter KubeVirt / OVN / Ceph |
+| [prometheus-must-gather-dump.md](prometheus-must-gather-dump.md) | Dump Prometheus metrics with `oc adm must-gather -- gather_metrics` (epoch-ms `--min/max-time`, `--match` quoting gotcha), convert OpenMetrics → TSDB blocks with `promtool`, serve in a local Prometheus |
 | [kubevirt-metrics-exporter-coo.md](kubevirt-metrics-exporter-coo.md) | Deploy kubevirt-metrics-exporter + COO Perses storage-latency dashboard |
 | [qemu-monitor-dirty-rate-calculation.md](qemu-monitor-dirty-rate-calculation.md) | How QEMU `calc-dirty-rate` / `query-dirty-rate` work via `virsh qemu-monitor-command` (libvirt passthrough → KVM dirty bitmap) |
 | [kernel-proc-diskstats.md](kernel-proc-diskstats.md) | How `/proc/diskstats` counts reads/writes (basis for many disk metrics) |
