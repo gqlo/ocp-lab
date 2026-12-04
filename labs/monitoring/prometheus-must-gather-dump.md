@@ -76,9 +76,41 @@ prometheus --storage.tsdb.path="$PWD/data" --web.listen-address=0.0.0.0:9090
 ```
 
 Then browse `http://<machine-host-or-ip>:9090` → Graph, or add it as a Grafana
-datasource. Make sure port `9090` is open in the host firewall. If the dump is
+datasource (see §6). Make sure port `9090` is open in the host firewall. If the dump is
 **older than ~15 days** (Prometheus' default retention), add
 `--storage.tsdb.retention.time=10y` or the old blocks get pruned on cleanup.
+
+## 6. (Optional) View in Grafana locally
+
+Grafana gives you dashboards over the same data. The quickest route is a
+throwaway container with **host networking**, so the datasource can reach the
+local Prometheus at `127.0.0.1` with no extra plumbing.
+
+```bash
+podman run -d --name grafana --network=host docker.io/grafana/grafana:latest
+```
+
+- `--network=host` is the key: without it, `127.0.0.1` inside the container means
+  the *container*, not the host, and the datasource test fails. (Alternative:
+  `-p 3000:3000 --add-host=host.containers.internal:host-gateway` and use
+  `http://host.containers.internal:9090` as the URL.)
+- Native install instead of a container: `dnf install grafana` then
+  `systemctl enable --now grafana-server`.
+
+Then:
+
+1. Open `http://127.0.0.1:3000`, log in `admin` / `admin` (first login forces a
+   password change).
+2. **Connections → Data sources → Add data source → Prometheus**.
+3. **Prometheus server URL** = `http://127.0.0.1:9090` → **Save & test** →
+   expect "Successfully queried the Prometheus API".
+4. **Explore**, paste a query (e.g. `rate(kubevirt_vmi_vcpu_delay_seconds_total[5m])`).
+
+Set the Grafana time range (top-right) to the **dump's window** — a default
+"last 6 hours" against an older dump shows nothing (same retention caveat as §5).
+
+Lifecycle: `podman logs -f grafana`, `podman stop/start grafana`,
+`podman rm -f grafana`.
 
 ---
 
