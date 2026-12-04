@@ -12,6 +12,8 @@ Lab notes for **Prometheus cardinality**, **KubeVirt metrics**, **VM dirty rate 
 | [top-metric-sample-count.md](top-metric-sample-count.md) | Query Prometheus TSDB from `prometheus-k8s`: total head series, top metric names by series count, verify sums, filter KubeVirt / OVN / Ceph |
 | [prometheus-must-gather-dump.md](prometheus-must-gather-dump.md) | Dump Prometheus metrics with `oc adm must-gather -- gather_metrics` (epoch-ms `--min/max-time`, `--match` quoting gotcha), convert OpenMetrics → TSDB blocks with `promtool`, serve in a local Prometheus |
 | [kubevirt-metrics-exporter-coo.md](kubevirt-metrics-exporter-coo.md) | Deploy kubevirt-metrics-exporter + COO Perses storage-latency dashboard |
+| [kubevirt-vcpu-delay-wait.md](kubevirt-vcpu-delay-wait.md) | What `kubevirt_vmi_vcpu_delay_seconds_total` / `_wait_seconds_total` really measure (CPU steal / host run-queue wait, **not** I/O); libvirt field mapping + official docs |
+| [linux-cpu-time-accounting.md](linux-cpu-time-accounting.md) | How the kernel tracks CPU time (timer tick → `/proc/stat` buckets) and why "1 core-second/second = 100%"; basis for CPU-usage and steal-time percentages |
 | [qemu-monitor-dirty-rate-calculation.md](qemu-monitor-dirty-rate-calculation.md) | How QEMU `calc-dirty-rate` / `query-dirty-rate` work via `virsh qemu-monitor-command` (libvirt passthrough → KVM dirty bitmap) |
 | [kernel-proc-diskstats.md](kernel-proc-diskstats.md) | How `/proc/diskstats` counts reads/writes (basis for many disk metrics) |
 | [install-openshift.yaml](install-openshift.yaml) | Manifest used with monitoring / exporter install experiments |
