@@ -14,6 +14,15 @@ Needs: `oc` as cluster-admin; local `promtool` + `prometheus` (Fedora:
 `dnf install prometheus`); free disk for both the dump and the blocks (an
 all-metrics 6-hour window on a dense Virt cluster was ~35 GB).
 
+## Contents
+- [1. Pick the time window](#1-pick-the-time-window)
+- [2. Gather the dump](#2-gather-the-dump)
+- [3. Verify the dump](#3-verify-the-dump)
+- [4. Convert OpenMetrics → TSDB blocks](#4-convert-openmetrics--tsdb-blocks)
+- [5. Serve on a shared test machine](#5-serve-on-a-shared-test-machine)
+- [6. (Optional) View in Grafana locally](#6-optional-view-in-grafana-locally)
+- [References](#references)
+
 ---
 
 ## 1. Pick the time window
