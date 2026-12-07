@@ -67,7 +67,7 @@ rate(kubevirt_vmi_vcpu_delay_seconds_total[5m])
 / rate(kubevirt_vmi_vcpu_seconds_total{state="running"}[5m])
 ```
 
-Correlate with guest-side `%st` (steal) in `top` / `mpstat` inside the VM — it should track `delay`.
+Correlate with guest-side `%st` (steal) in `top` / `mpstat` inside the VM — it should track `delay`. For how to read steal from inside the guest and what unit it is in, see [linux-cpu-time-accounting.md](linux-cpu-time-accounting.md#observing-steal-time-from-inside-a-guest).
 
 ## Official documentation references
 - libvirt virsh manpage — `domstats` (verbatim `wait`/`delay` field text): https://www.libvirt.org/manpages/virsh.html

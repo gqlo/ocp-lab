@@ -1,7 +1,7 @@
 How Linux tracks CPU time — the origin of "1s = 100% utilization"
 ===========================================================
 ## Last Updated
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-07
 
 ## Contents
 - [TL;DR](#tldr)
@@ -12,6 +12,15 @@ How Linux tracks CPU time — the origin of "1s = 100% utilization"
 - [Per-process accounting](#per-process-accounting)
 - [Multi-core and the "800%" in top](#multi-core-and-the-800-in-top)
 - [How this connects to percentages and steal time](#how-this-connects-to-percentages-and-steal-time)
+- [Observing steal time from inside a guest](#observing-steal-time-from-inside-a-guest)
+  - [top](#top)
+  - [vmstat](#vmstat)
+  - [mpstat (per-vCPU)](#mpstat-per-vcpu)
+  - [sar (historical)](#sar-historical)
+  - [/proc/stat (the raw source)](#procstat-the-raw-source)
+- [What unit steal time is measured in](#what-unit-steal-time-is-measured-in)
+- [How to interpret guest steal](#how-to-interpret-guest-steal)
+- [Why a contended guest may report 0 steal](#why-a-contended-guest-may-report-0-steal)
 - [References](#references)
 
 ## TL;DR
@@ -76,11 +85,84 @@ A process's CPU time (`utime`/`stime` in `/proc/<pid>/stat`, feeding `top`'s per
 Each core runs its own tick and its own buckets, so each core independently caps at 100%. An 8-core machine produces **8 core-seconds of capacity per real second** — hence `top` showing up to 800%. Any *single* core is still capped at 100%. To express a machine-level percentage, average across cores (or divide the sum by the core count).
 
 ## How this connects to percentages and steal time
-Because the unit of capacity is time, turning a monotonic CPU-seconds counter into a percentage is just "fraction of a core-second consumed per real second" (a `rate()` in Prometheus). The same denominator — real time elapsed — underlies **steal time**: `delay`/`wait` measure the time a vCPU was *denied* the CPU, bounded by the same 1-second-per-second ceiling. See [kubevirt-vcpu-delay-wait.md](kubevirt-vcpu-delay-wait.md).
+Because the unit of capacity is time, turning a monotonic CPU-seconds counter into a percentage is just "fraction of a core-second consumed per real second" (a `rate()` in Prometheus). The same denominator — real time elapsed — underlies **steal time**: `delay`/`wait` measure the time a vCPU was *denied* the CPU, bounded by the same 1-second-per-second ceiling. See [kubevirt-vcpu-delay-wait.md](kubevirt-vcpu-delay-wait.md) for the host-side metrics; the sections below cover reading steal (`st`/`%steal`) from inside the guest.
+
+## Observing steal time from inside a guest
+**Steal time** = the fraction of time a vCPU was *runnable but the hypervisor ran something else* on the physical CPU. It is a host-contention signal: your workload is slow through no fault of its own. It is not the same as `wa` (**iowait**, waiting on disk/network I/O), and it is a CPU-level concept — there is no per-process steal counter.
+
+This is the guest-side view of the same contention KubeVirt exposes host-side as `kubevirt_vmi_vcpu_delay_seconds_total` / `_wait_seconds_total` (see [kubevirt-vcpu-delay-wait.md](kubevirt-vcpu-delay-wait.md)).
+
+### top
+Press `1` for per-CPU lines; the steal column is **`st`**:
+
+```
+%Cpu(s):  5.0 us,  2.0 sy,  0.0 ni, 80.0 id,  0.0 wa,  0.0 hi,  0.0 si, 13.0 st
+                                                                          ^^^^
+```
+
+### vmstat
+```bash
+vmstat 1
+```
+Last column under `cpu` is `st`. Good for a quick sampled stream.
+
+### mpstat (per-vCPU)
+```bash
+mpstat -P ALL 1      # sysstat package
+```
+Column `%steal`, broken out per vCPU — useful when only some vCPUs are contended.
+
+### sar (historical)
+```bash
+sar -u 1 5           # live
+sar -u                # replay today's logged data
+```
+Column `%steal`. The only one here that gives **history** (via the sysstat cron collector) — important because steal is bursty.
+
+### /proc/stat (the raw source)
+Everything above derives from the 8th field of the `cpu` line (the `steal` bucket shown earlier in [What /proc/stat looks like](#what-procstat-looks-like)):
+
+```bash
+$ cat /proc/stat | head -1
+cpu  2255 34 2290 22625563 6290 127 456 0 0 0
+#    user nice system  idle   iowait irq softirq STEAL guest guest_nice
+```
+
+## What unit steal time is measured in
+Two different representations of the **same** quantity:
+
+| Source | Unit | Nature |
+| ------ | ---- | ------ |
+| `top` / `vmstat` / `mpstat` / `sar` | **percentage of the sampling interval** | normalized, per-CPU (top's `%Cpu(s)` line averages across vCPUs) |
+| `/proc/stat` field 8 | **time, in USER_HZ ticks** | cumulative counter since boot |
+
+- USER_HZ is almost always **100**, so **1 tick = 10 ms** (1/100 s). Confirm with:
+  ```bash
+  getconf CLK_TCK
+  ```
+- The `/proc/stat` value is cumulative, so a single reading is meaningless. Diff two samples:
+
+  ```
+  steal% = (steal_t2 − steal_t1) / (total_t2 − total_t1) × 100
+  ```
+
+That division is exactly what `top`/`vmstat`/etc. do for you — the kernel measures *time* (10 ms ticks); the tools present a *percentage*. (This is the same USER_HZ accounting described above for every `/proc/stat` bucket, applied to the steal field.)
+
+## How to interpret guest steal
+- **Sustained non-zero steal** → host is oversubscribed; the vCPU wants to run but the physical core is busy with other guests/the host.
+- **Occasional small spikes** are normal.
+- Don't confuse with **`wa` (iowait)** — a different problem (I/O, not CPU contention).
+
+## Why a contended guest may report 0 steal
+Guest-visible `st` depends on the host exposing steal-time accounting to the guest. With KVM this is the **paravirt steal-time clock**: the host writes a per-vCPU steal counter into a shared page that the guest's `kvm-steal-time` driver reads.
+
+If `st` is always `0.0` on a VM you *know* is contended, check that the guest kernel has `CONFIG_PARAVIRT` and the KVM steal-time clock enabled — otherwise the guest is blind to steal, and contention shows up only as unexplained slowness.
 
 ## References
 - Linux kernel — CPU time accounting (tick-based vs. precise): https://docs.kernel.org/timers/cputime-accounting.html
 - Linux kernel — `/proc/stat` fields: https://docs.kernel.org/filesystems/proc.html
 - `man 5 proc` — `/proc/stat`, USER_HZ units: https://man7.org/linux/man-pages/man5/proc_stat.5.html
 - Linux kernel — timekeeping / jiffies / HZ: https://www.kernel.org/doc/html/latest/core-api/timekeeping.html
+- `man 1 mpstat` / `man 1 sar` — sysstat `%steal`: https://man7.org/linux/man-pages/man1/mpstat.1.html
+- Linux kernel — KVM paravirt steal time (`kvm-steal-time`): https://docs.kernel.org/virt/kvm/x86/msr.html
 - Related: [kubevirt-vcpu-delay-wait.md](kubevirt-vcpu-delay-wait.md) · [kernel-proc-diskstats.md](kernel-proc-diskstats.md)
