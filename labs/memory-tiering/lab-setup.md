@@ -1965,11 +1965,17 @@ This creates `mem-tiering-proj-tlb-2-1` to `-3` in namespace
 Each VM posts its result when its run finishes.
 
 - Batch page, [`mem-tiering-proj`](http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/#/runs/mem-tiering-proj):
-  NOPM/TPM and New Order p95/p99 latency. **Download results (CSV)** exports them.
-- Result detail page of a VM: p50/p95/p99 latency for every transaction type.
+  NOPM/TPM and New Order p95/p99 latency. **Download results (CSV)** exports
+  them, with p50/p95/p99 latency for every transaction type.
+- **Payload** link of a VM: the full result as JSON.
 
 NOPM is New Order transactions per minute; TPM counts all database transactions
 per minute. Compare runs only if they use the same `HDB_*` settings and VM size.
+
+Example of the VMs table on a batch page (the first four of seven VMs in batch
+`mem-tiering-lat`):
+
+![Workload hub VMs table: four HammerDB VMs, all ok, with job start and stop, duration, TPM, NOPM and New Order p95/p99 latency](workload-hub-hammerdb-vms.png)
 
 **Cluster and guest**, while a run is in progress or if no result shows up:
 
