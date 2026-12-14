@@ -53,7 +53,11 @@ Cluster / lab environment and install path for the memory-tiering feature stack
     - [Find ESXi in BootOrder and make it first](#find-esxi-in-bootorder-and-make-it-first)
     - [Host Client (web console)](#host-client-web-console)
     - [Create a VM on a routable VLAN](#create-a-vm-on-a-routable-vlan)
-  - [Alerting dashboard (KContext)](#alerting-dashboard-kcontext)
+  - [HammerDB workload](#hammerdb-workload)
+    - [Start the VMs](#start-the-vms)
+    - [Check the results](#check-the-results)
+    - [Clean up](#clean-up)
+  - [Alerting dashboard (Alertbox)](#alerting-dashboard-alertbox)
 
 <!-- markdown-toc end -->
 
@@ -1924,9 +1928,78 @@ ip a; ip route; ping -c2 10.1.62.126; ping -c2 redhat.com
 Leave `vSwitchPub` / `PubNet` in place — that's what the VM uses. Clean up any scratch
 switches (`vSwitchSniff`) or failed hand-made VMs from experimentation.
 
-## Alerting dashboard (KContext)
+## HammerDB workload
 
-Lab instance of [KContext](https://github.com/gqlo/KContext) — Alertmanager alerts ingested into Redis and browsable on an HTML dashboard (filters by severity, status, namespace, time range).
+Database (TPROC-C) load inside VMs, created with
+[vstorm](https://github.com/gqlo/vstorm) using its
+[HammerDB cloud-init profile](https://github.com/gqlo/vstorm/blob/main/docs/cloud-init-hammerdb-workload.md).
+The image already has HammerDB and the database installed.
+
+### Start the VMs
+
+Run from the vstorm repo root, with `oc` logged in to the lab cluster. This starts
+three VMs, each with 4 virtual users and 20 warehouses (1:5):
+
+```bash
+vstorm --batch-id=mem-tiering-proj --basename=tlb-2 \
+  --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb.qcow2 \
+  --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
+  --env HDB_VU=4 --env HDB_WAREHOUSES=20 \
+  --data-disk-size=50Gi --cores=4 --memory=8Gi --vms=3
+```
+
+This creates `mem-tiering-proj-tlb-2-1` to `-3` in namespace
+`mem-tiering-proj-ns-1`.
+
+- **Pass `--batch-id`** to keep all VMs in one batch. Without it, every run
+  creates a new one.
+- To add a group, run again with the same `--batch-id` and a new `--basename`.
+  VMs with an existing basename are skipped and keep their old settings.
+- Each VM builds the schema, warms up (`HDB_RAMPUP`, default 2 minutes), then
+  measures (`HDB_DURATION`, default 5 minutes). For comparisons, consider
+  `--env HDB_DURATION=30`.
+
+### Check the results
+
+**Dashboard** (default vstorm result collector): [http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/](http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/#/runs).
+Each VM posts its result when its run finishes.
+
+- Batch page, [`mem-tiering-proj`](http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/#/runs/mem-tiering-proj):
+  NOPM/TPM and New Order p95/p99 latency. **Download results (CSV)** exports them.
+- Result detail page of a VM: p50/p95/p99 latency for every transaction type.
+
+NOPM is New Order transactions per minute; TPM counts all database transactions
+per minute. Compare runs only if they use the same `HDB_*` settings and VM size.
+
+**Cluster and guest**, while a run is in progress or if no result shows up:
+
+```bash
+oc get vm,vmi -n mem-tiering-proj-ns-1 -l batch-id=mem-tiering-proj
+
+# Workload log, from the vstorm repo root
+STRESS_WORKLOAD_PASSWORD='<root password from the cloud-init file>' \
+  cluster-tools/vm/log-vm -u hammerdb-workload.service \
+  mem-tiering-proj-tlb-2-1 mem-tiering-proj-ns-1 50
+```
+
+Inside the VM (`virtctl console` or SSH):
+
+```bash
+systemctl status hammerdb-workload.service
+journalctl -u hammerdb-workload.service -f
+cat /root/hammerdb-result.txt                     # NOPM / TPM after the run
+cat /root/hammerdb-results/tproc-c-payload.json   # what was sent to the dashboard
+```
+
+### Clean up
+
+```bash
+vstorm --delete=mem-tiering-proj   # removes every group in the batch
+```
+
+## Alerting dashboard (Alertbox)
+
+Lab instance of [Alertbox](https://github.com/gqlo/alertbox) — Alertmanager alerts ingested into Redis and browsable on an HTML dashboard (filters by severity, status, namespace, time range).
 
 | | |
 | --- | ----- |
@@ -1934,7 +2007,7 @@ Lab instance of [KContext](https://github.com/gqlo/KContext) — Alertmanager al
 | Host | `f24-h03-000-r670` (Scale Lab bastion) |
 | Listen | `:8083` (`LISTEN_ADDR`) |
 
-Reachable from the lab network. Service install/ops: `KContext/utils/install-kcontext.sh` and [KContext docs](https://github.com/gqlo/KContext/blob/main/docs/dashboard.md).
+Reachable from the lab network. Service install/ops: `alertbox/utils/install-alertbox.sh` and [Alertbox docs](https://github.com/gqlo/alertbox/blob/main/docs/dashboard.md).
 
 ## References
 
