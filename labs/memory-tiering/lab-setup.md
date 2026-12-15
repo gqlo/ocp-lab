@@ -1973,10 +1973,11 @@ Each VM posts its result when its run finishes.
 NOPM is New Order transactions per minute; TPM counts all database transactions
 per minute. Compare runs only if they use the same `HDB_*` settings and VM size.
 
-Example of the VMs table on a batch page (the first four of seven VMs in batch
-`mem-tiering-lat`):
+Example of a batch page (batch `mem-tiering-lat`, 15 HammerDB VMs): the
+Workload summary (VMs running, succeeded, failed and waiting, and the summed
+TPM/NOPM) on top, and the VMs table below it:
 
-![Workload hub VMs table: four HammerDB VMs, all ok, with job start and stop, duration, TPM, NOPM and New Order p95/p99 latency](workload-hub-hammerdb-vms.png)
+![Workload hub batch page: Workload summary and VMs table of 15 HammerDB VMs, with job start and stop, duration, TPM, NOPM and New Order p95/p99 latency](workload-hub-hammerdb-vms.png)
 
 **Cluster and guest**, while a run is in progress or if no result shows up:
 
