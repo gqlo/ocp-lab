@@ -1938,18 +1938,22 @@ The image already has HammerDB and the database installed.
 ### Start the VMs
 
 Run from the vstorm repo root, with `oc` logged in to the lab cluster. This starts
-three VMs, each with 4 virtual users and 20 warehouses (1:5):
+two VMs, each with 4 virtual users and 20 warehouses (1:5), and sets two
+PostgreSQL parameters (see the tuning variables in the
+[HammerDB cloud-init profile](https://github.com/gqlo/vstorm/blob/main/docs/cloud-init-hammerdb-workload.md)):
 
 ```bash
-vstorm --batch-id=mem-tiering-proj --basename=tlb-2 \
+vstorm --batch-id=mem-tiering-proj --basename=hammerdb-tuning \
   --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
   --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb-compressed.qcow2 \
   --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
   --env HDB_VU=4 --env HDB_WAREHOUSES=20 \
-  --data-disk-size=50Gi --cores=4 --memory=8Gi --vms=3
+  --env HDB_PG_SHARED_BUFFERS=2GB \
+  --env HDB_PG_MAX_WORKER_PROCESSES=16 \
+  --data-disk-size=50Gi --cores=4 --memory=8Gi --vms=2
 ```
 
-This creates `mem-tiering-proj-tlb-2-1` to `-3` in namespace
+This creates `mem-tiering-proj-hammerdb-tuning-1` and `-2` in namespace
 `mem-tiering-proj-ns-1`.
 
 - **Pass `--batch-id`** to keep all VMs in one batch. Without it, every run
@@ -1987,7 +1991,7 @@ oc get vm,vmi -n mem-tiering-proj-ns-1 -l batch-id=mem-tiering-proj
 # Workload log, from the vstorm repo root
 STRESS_WORKLOAD_PASSWORD='<root password from the cloud-init file>' \
   cluster-tools/vm/log-vm -u hammerdb-workload.service \
-  mem-tiering-proj-tlb-2-1 mem-tiering-proj-ns-1 50
+  mem-tiering-proj-hammerdb-tuning-1 mem-tiering-proj-ns-1 50
 ```
 
 Inside the VM (`virtctl console` or SSH):
