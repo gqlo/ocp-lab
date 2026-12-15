@@ -1942,6 +1942,7 @@ three VMs, each with 4 virtual users and 20 warehouses (1:5):
 
 ```bash
 vstorm --batch-id=mem-tiering-proj --basename=tlb-2 \
+  --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
   --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb-compressed.qcow2 \
   --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
   --env HDB_VU=4 --env HDB_WAREHOUSES=20 \
