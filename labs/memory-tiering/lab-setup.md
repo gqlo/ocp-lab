@@ -1938,18 +1938,22 @@ The image already has HammerDB and the database installed.
 ### Start the VMs
 
 Run from the vstorm repo root, with `oc` logged in to the lab cluster. This starts
-three VMs, each with 4 virtual users and 20 warehouses (1:5):
+two VMs, each with 4 virtual users and 20 warehouses (1:5), and sets two
+PostgreSQL parameters (see the tuning variables in the
+[HammerDB cloud-init profile](https://github.com/gqlo/vstorm/blob/main/docs/cloud-init-hammerdb-workload.md)):
 
 ```bash
-vstorm --batch-id=mem-tiering-proj --basename=tlb-2 \
+vstorm --batch-id=mem-tiering-proj --basename=hammerdb-tuning \
   --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
   --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb-compressed.qcow2 \
   --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
   --env HDB_VU=4 --env HDB_WAREHOUSES=20 \
-  --data-disk-size=50Gi --cores=4 --memory=8Gi --vms=3
+  --env HDB_PG_SHARED_BUFFERS=2GB \
+  --env HDB_PG_MAX_WORKER_PROCESSES=16 \
+  --data-disk-size=50Gi --cores=4 --memory=8Gi --vms=2
 ```
 
-This creates `mem-tiering-proj-tlb-2-1` to `-3` in namespace
+This creates `mem-tiering-proj-hammerdb-tuning-1` and `-2` in namespace
 `mem-tiering-proj-ns-1`.
 
 - **Pass `--batch-id`** to keep all VMs in one batch. Without it, every run
@@ -1959,6 +1963,33 @@ This creates `mem-tiering-proj-tlb-2-1` to `-3` in namespace
 - Each VM builds the schema, warms up (`HDB_RAMPUP`, default 2 minutes), then
   measures (`HDB_DURATION`, default 5 minutes). For comparisons, consider
   `--env HDB_DURATION=30`.
+
+### SQL Server VMs
+
+The example above runs PostgreSQL, the default (`HDB_DB=pg`). For SQL Server,
+use the SQL Server image and pass `HDB_DB=mssql`. SQL Server support is in the
+vstorm `hammerdb-mssql` branch ([PR #89](https://github.com/gqlo/vstorm/pull/89)),
+so run `./vstorm` from a checkout of that branch until it is merged.
+`HDB_MSSQL_ACCEPT_EULA=Y` accepts Microsoft's
+[license terms](https://aka.ms/useterms).
+
+```bash
+./vstorm --batch-id=mem-tiering-proj --basename=mssql-tuned \
+  --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
+  --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb-mssql-compressed.qcow2 \
+  --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
+  --env HDB_DB=mssql --env HDB_MSSQL_ACCEPT_EULA=Y \
+  --env HDB_VU=4 --env HDB_WAREHOUSES=20 \
+  --env HDB_MSSQL_MEMORY_MB=6144 \
+  --env HDB_MSSQL_MAX_SERVER_MEMORY_MB=5120 \
+  --env HDB_MSSQL_MIN_SERVER_MEMORY_MB=2048 \
+  --data-disk-size=50Gi --cores=4 --memory=8Gi --vms=2
+```
+
+This creates `mem-tiering-proj-mssql-tuned-1` and `-2`. The memory sizes are
+starting points to test. See
+[SQL Server tuning](https://github.com/gqlo/vstorm/blob/hammerdb-mssql/docs/hammerdb-tuning.md#sql-server)
+for what each setting does.
 
 ### Check the results
 
@@ -1973,11 +2004,13 @@ Each VM posts its result when its run finishes.
 NOPM is New Order transactions per minute; TPM counts all database transactions
 per minute. Compare runs only if they use the same `HDB_*` settings and VM size.
 
-Example of a batch page (batch `mem-tiering-lat`, 15 HammerDB VMs): the
-Workload summary (VMs running, succeeded, failed and waiting, and the summed
-TPM/NOPM) on top, and the VMs table below it:
+Example of a batch page (batch `mem-tiering-lat`, 38 VMs running PostgreSQL and
+SQL Server; 8 succeeded and 30 waiting): the Workload summary (VMs running,
+succeeded, failed and waiting, and the summed TPM/NOPM) on top, and the VMs
+table below it. The sums add both databases together, so compare the per-VM rows
+of one database type:
 
-![Workload hub batch page: Workload summary and VMs table of 15 HammerDB VMs, with job start and stop, duration, TPM, NOPM and New Order p95/p99 latency](workload-hub-hammerdb-vms.png)
+![Workload hub batch page: Workload summary of a batch of 38 VMs and a table of 8 finished HammerDB VMs, 3 SQL Server and 5 PostgreSQL, with TPM, NOPM and New Order p95/p99 latency](workload-hub-hammerdb-vms.png)
 
 **Cluster and guest**, while a run is in progress or if no result shows up:
 
@@ -1987,7 +2020,7 @@ oc get vm,vmi -n mem-tiering-proj-ns-1 -l batch-id=mem-tiering-proj
 # Workload log, from the vstorm repo root
 STRESS_WORKLOAD_PASSWORD='<root password from the cloud-init file>' \
   cluster-tools/vm/log-vm -u hammerdb-workload.service \
-  mem-tiering-proj-tlb-2-1 mem-tiering-proj-ns-1 50
+  mem-tiering-proj-hammerdb-tuning-1 mem-tiering-proj-ns-1 50
 ```
 
 Inside the VM (`virtctl console` or SSH):
