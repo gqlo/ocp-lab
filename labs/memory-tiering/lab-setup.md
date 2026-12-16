@@ -1943,7 +1943,7 @@ PostgreSQL parameters (see the tuning variables in the
 [HammerDB cloud-init profile](https://github.com/gqlo/vstorm/blob/main/docs/cloud-init-hammerdb-workload.md)):
 
 ```bash
-vstorm --batch-id=mem-tiering-proj --basename=hammerdb-tuning \
+vstorm --batch-id=hammerdb-demo --basename=hammerdb-tuning \
   --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
   --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb-compressed.qcow2 \
   --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
@@ -1953,8 +1953,8 @@ vstorm --batch-id=mem-tiering-proj --basename=hammerdb-tuning \
   --data-disk-size=50Gi --cores=4 --memory=8Gi --vms=2
 ```
 
-This creates `mem-tiering-proj-hammerdb-tuning-1` and `-2` in namespace
-`mem-tiering-proj-ns-1`.
+This creates `hammerdb-demo-hammerdb-tuning-1` and `-2` in namespace
+`hammerdb-demo-ns-1`.
 
 - **Pass `--batch-id`** to keep all VMs in one batch. Without it, every run
   creates a new one.
@@ -1974,7 +1974,7 @@ so run `./vstorm` from a checkout of that branch until it is merged.
 [license terms](https://aka.ms/useterms).
 
 ```bash
-./vstorm --batch-id=mem-tiering-proj --basename=mssql-tuned \
+./vstorm --batch-id=hammerdb-demo --basename=mssql-tuned \
   --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
   --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb-mssql-compressed.qcow2 \
   --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
@@ -1986,7 +1986,7 @@ so run `./vstorm` from a checkout of that branch until it is merged.
   --data-disk-size=50Gi --cores=4 --memory=8Gi --vms=2
 ```
 
-This creates `mem-tiering-proj-mssql-tuned-1` and `-2`. The memory sizes are
+This creates `hammerdb-demo-mssql-tuned-1` and `-2`. The memory sizes are
 starting points to test. See
 [SQL Server tuning](https://github.com/gqlo/vstorm/blob/hammerdb-mssql/docs/hammerdb-tuning.md#sql-server)
 for what each setting does.
@@ -1996,15 +1996,17 @@ for what each setting does.
 **Dashboard** (default vstorm result collector): [http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/](http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/#/runs).
 Each VM posts its result when its run finishes.
 
-- Batch page, [`mem-tiering-proj`](http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/#/runs/mem-tiering-proj):
-  NOPM/TPM and New Order p95/p99 latency. **Download results (CSV)** exports
-  them, with p50/p95/p99 latency for every transaction type.
+- Batch page (`#/runs/<batch-id>`): NOPM/TPM and New Order p95/p99 latency.
+  **Download results (CSV)** exports them, with p50/p95/p99 latency for every
+  transaction type.
 - **Payload** link of a VM: the full result as JSON.
 
 NOPM is New Order transactions per minute; TPM counts all database transactions
 per minute. Compare runs only if they use the same `HDB_*` settings and VM size.
 
-Example of a batch page (batch `mem-tiering-lat`, 38 VMs running PostgreSQL and
+Example of a batch page (batch
+[`mem-tiering-lat`](http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/#/runs/mem-tiering-lat),
+38 VMs running PostgreSQL and
 SQL Server; 8 succeeded and 30 waiting): the Workload summary (VMs running,
 succeeded, failed and waiting, and the summed TPM/NOPM) on top, and the VMs
 table below it. The sums add both databases together, so compare the per-VM rows
@@ -2015,12 +2017,12 @@ of one database type:
 **Cluster and guest**, while a run is in progress or if no result shows up:
 
 ```bash
-oc get vm,vmi -n mem-tiering-proj-ns-1 -l batch-id=mem-tiering-proj
+oc get vm,vmi -n hammerdb-demo-ns-1 -l batch-id=hammerdb-demo
 
 # Workload log, from the vstorm repo root
 STRESS_WORKLOAD_PASSWORD='<root password from the cloud-init file>' \
   cluster-tools/vm/log-vm -u hammerdb-workload.service \
-  mem-tiering-proj-hammerdb-tuning-1 mem-tiering-proj-ns-1 50
+  hammerdb-demo-hammerdb-tuning-1 hammerdb-demo-ns-1 50
 ```
 
 Inside the VM (`virtctl console` or SSH):
@@ -2035,7 +2037,7 @@ cat /root/hammerdb-results/tproc-c-payload.json   # what was sent to the dashboa
 ### Clean up
 
 ```bash
-vstorm --delete=mem-tiering-proj   # removes every group in the batch
+vstorm --delete=hammerdb-demo   # removes every group in the batch
 ```
 
 ## Alerting dashboard (Alertbox)
