@@ -414,7 +414,7 @@ jobs:
           fi
 
       - name: Claude Notes Review (fallback model)
-        if: steps.posted.outputs.count == '0'
+        if: steps.claude.outcome == 'failure' && steps.posted.outputs.count == '0'
         uses: anthropics/claude-code-action@v1
         env: *claude_env
         with:
