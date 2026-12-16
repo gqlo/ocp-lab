@@ -55,6 +55,7 @@ Cluster / lab environment and install path for the memory-tiering feature stack
     - [Create a VM on a routable VLAN](#create-a-vm-on-a-routable-vlan)
   - [HammerDB workload](#hammerdb-workload)
     - [Start the VMs](#start-the-vms)
+    - [Synchronized start](#synchronized-start)
     - [Check the results](#check-the-results)
     - [Clean up](#clean-up)
   - [Alerting dashboard (Alertbox)](#alerting-dashboard-alertbox)
@@ -1988,6 +1989,40 @@ starting points to test. See
 [SQL Server tuning](https://github.com/gqlo/vstorm/blob/main/docs/hammerdb-tuning.md#sql-server)
 for what each setting does.
 
+### Synchronized start
+
+Each VM finishes building its schema at a different time, so the runs above do
+not start together. With `--env VSTORM_SYNC_START=1`, each VM reports ready
+after its build and waits; when all are ready, they start the run together. This
+starts 10 VMs (80 vCPUs and 160Gi of memory in total):
+
+```bash
+vstorm --batch-id=syn-all-vms \
+  --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
+  --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb.qcow2 \
+  --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
+  --env VSTORM_SYNC_START=1 \
+  --env HDB_WAREHOUSES=5 --env HDB_VU=1 \
+  --env HDB_RAMPUP=1 --env HDB_DURATION=3 \
+  --data-disk-size=50Gi --cores=8 --memory=16Gi --vms=10
+```
+
+- Create all the VMs with one command and a new `--batch-id`. A batch that has
+  already started does not wait again.
+- A VM that waits more than an hour (`VSTORM_SYNC_START_TIMEOUT`, in seconds)
+  starts on its own and is flagged as unsynchronized.
+- The batch page has a **Synchronized start** panel: VMs ready, then a
+  countdown, then how many started and how far apart.
+
+Details:
+[synchronized start](https://github.com/gqlo/vstorm/blob/main/docs/workload-result-sync-and-dashboard.md#synchronized-start-start-gate).
+
+A finished run of these settings, on a different cluster with its default
+storage class (do not compare its numbers with this lab's). All 10 VMs
+started within 2 seconds of each other:
+
+![Workload hub batch page: Synchronized start panel showing 10 of 10 VMs started with a 1 second start spread, and a table of 10 successful HammerDB PostgreSQL VMs with job start times two seconds apart at most](workload-hub-hammerdb-sync-start.png)
+
 ### Check the results
 
 **Dashboard** (default vstorm result collector): [http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/](http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/#/runs).
@@ -2035,6 +2070,7 @@ cat /root/hammerdb-results/tproc-c-payload.json   # what was sent to the dashboa
 
 ```bash
 vstorm --delete=hammerdb-demo   # removes every group in the batch
+vstorm --delete=syn-all-vms     # the synchronized run
 ```
 
 ## Alerting dashboard (Alertbox)
