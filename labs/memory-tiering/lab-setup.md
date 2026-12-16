@@ -1945,7 +1945,7 @@ PostgreSQL parameters (see the tuning variables in the
 ```bash
 vstorm --batch-id=hammerdb-demo --basename=hammerdb-tuning \
   --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
-  --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb-compressed.qcow2 \
+  --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb.qcow2 \
   --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
   --env HDB_VU=4 --env HDB_WAREHOUSES=20 \
   --env HDB_PG_SHARED_BUFFERS=2GB \
@@ -1967,16 +1967,13 @@ This creates `hammerdb-demo-hammerdb-tuning-1` and `-2` in namespace
 ### SQL Server VMs
 
 The example above runs PostgreSQL, the default (`HDB_DB=pg`). For SQL Server,
-use the SQL Server image and pass `HDB_DB=mssql`. SQL Server support is in the
-vstorm `hammerdb-mssql` branch ([PR #89](https://github.com/gqlo/vstorm/pull/89)),
-so run `./vstorm` from a checkout of that branch until it is merged.
-`HDB_MSSQL_ACCEPT_EULA=Y` accepts Microsoft's
-[license terms](https://aka.ms/useterms).
+use the same image and pass `HDB_DB=mssql`. `HDB_MSSQL_ACCEPT_EULA=Y` accepts
+Microsoft's [license terms](https://aka.ms/useterms).
 
 ```bash
-./vstorm --batch-id=hammerdb-demo --basename=mssql-tuned \
+vstorm --batch-id=hammerdb-demo --basename=mssql-tuned \
   --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
-  --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb-mssql-compressed.qcow2 \
+  --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb.qcow2 \
   --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
   --env HDB_DB=mssql --env HDB_MSSQL_ACCEPT_EULA=Y \
   --env HDB_VU=4 --env HDB_WAREHOUSES=20 \
@@ -1988,7 +1985,7 @@ so run `./vstorm` from a checkout of that branch until it is merged.
 
 This creates `hammerdb-demo-mssql-tuned-1` and `-2`. The memory sizes are
 starting points to test. See
-[SQL Server tuning](https://github.com/gqlo/vstorm/blob/hammerdb-mssql/docs/hammerdb-tuning.md#sql-server)
+[SQL Server tuning](https://github.com/gqlo/vstorm/blob/main/docs/hammerdb-tuning.md#sql-server)
 for what each setting does.
 
 ### Check the results
