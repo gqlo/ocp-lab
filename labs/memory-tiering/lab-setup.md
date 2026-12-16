@@ -1964,6 +1964,33 @@ This creates `mem-tiering-proj-hammerdb-tuning-1` and `-2` in namespace
   measures (`HDB_DURATION`, default 5 minutes). For comparisons, consider
   `--env HDB_DURATION=30`.
 
+### SQL Server VMs
+
+The example above runs PostgreSQL, the default (`HDB_DB=pg`). For SQL Server,
+use the SQL Server image and pass `HDB_DB=mssql`. SQL Server support is in the
+vstorm `hammerdb-mssql` branch ([PR #89](https://github.com/gqlo/vstorm/pull/89)),
+so run `./vstorm` from a checkout of that branch until it is merged.
+`HDB_MSSQL_ACCEPT_EULA=Y` accepts Microsoft's
+[license terms](https://aka.ms/useterms).
+
+```bash
+./vstorm --batch-id=mem-tiering-proj --basename=mssql-tuned \
+  --storage-class=lvms-lvm-d37-h14-000-r660-ssd-storage \
+  --dv-url=http://storage.scalelab.redhat.com/lee/vm-images/rhel9-hammerdb-mssql-compressed.qcow2 \
+  --cloudinit=workload/hammerdb/cloudinit-hammerdb-workload.yaml \
+  --env HDB_DB=mssql --env HDB_MSSQL_ACCEPT_EULA=Y \
+  --env HDB_VU=4 --env HDB_WAREHOUSES=20 \
+  --env HDB_MSSQL_MEMORY_MB=6144 \
+  --env HDB_MSSQL_MAX_SERVER_MEMORY_MB=5120 \
+  --env HDB_MSSQL_MIN_SERVER_MEMORY_MB=2048 \
+  --data-disk-size=50Gi --cores=4 --memory=8Gi --vms=2
+```
+
+This creates `mem-tiering-proj-mssql-tuned-1` and `-2`. The memory sizes are
+starting points to test. See
+[SQL Server tuning](https://github.com/gqlo/vstorm/blob/hammerdb-mssql/docs/hammerdb-tuning.md#sql-server)
+for what each setting does.
+
 ### Check the results
 
 **Dashboard** (default vstorm result collector): [http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/](http://n42-h01-b02-mx750c.rdu3.labs.perfscale.redhat.com:8080/#/runs).
